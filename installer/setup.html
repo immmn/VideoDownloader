@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<title>Встановлення Video Downloader</title>
+<style>
+/*STYLE*/
+/* ---------- встановлювач: одна скляна панель по центру ---------- */
+.setup { position: absolute; inset: 44px 28px 28px; display: flex; flex-direction: column; padding: 30px 32px 28px; }
+.setup .brand { margin-bottom: 28px; }
+.setup .brand .ver { display: block; margin-top: 4px; font-size: 12.5px; color: var(--muted); }
+.setup .logo { width: 44px; height: 44px; }
+.setup .brand h1 { flex: none; }
+.setup section { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+.setup .section { margin-bottom: 22px; }
+.setup .grow { flex: 1; }
+.setup .hint.error:empty { display: none; }
+.setup .hint.error { margin: 0 6px 12px; }
+.progress { margin: auto 0; display: flex; flex-direction: column; gap: 14px; }
+.progress h2 { margin: 0; font: 700 19px/1.2 var(--font-display); }
+.progress .bar { margin: 0; height: 8px; }
+.done { margin: auto 0; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 6px; }
+.done .ring { width: 74px; height: 74px; border-radius: 50%; display: grid; place-items: center; margin-bottom: 12px;
+              background: var(--green); color: var(--chip-ink); }
+.done .ring .i { width: 34px; height: 34px; stroke-width: 2.4; }
+.done h2 { margin: 0; font: 700 22px var(--font-display); }
+.done .hint { margin: 0 0 6px; word-break: break-all; }
+.ghost.wide { width: 100%; height: 48px; justify-content: center; margin-top: 10px; font-size: 14px; flex: none; }
+</style>
+</head>
+<body data-theme="light">
+<div class="scene"></div>
+<div class="titlebar" id="titlebar">
+  <div class="win-btns">
+    <button class="win-btn" id="winMin" title="Згорнути"><svg class="i" viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+    <button class="win-btn close" id="winClose" title="Закрити"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  </div>
+</div>
+
+<main class="panel setup">
+  <header class="brand">
+    <svg class="logo" viewBox="0 0 64 64" aria-hidden="true">
+      <defs><linearGradient id="logoSun" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#f7bd46"/><stop offset="1" stop-color="#e2782a"/></linearGradient></defs>
+      <circle cx="32" cy="32" r="30" fill="url(#logoSun)"/>
+      <ellipse cx="26" cy="17" rx="17" ry="9" fill="#fff" opacity=".22"/>
+      <path d="M32 16v21M23.5 29l8.5 8.5 8.5-8.5M21 46h22" fill="none" stroke="#1b1714"
+            stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+    <div><h1>Video Downloader</h1><span class="ver" id="ver"></span></div>
+  </header>
+
+  <!-- 1. вибір папки і ярликів -->
+  <section id="sChoose">
+    <div class="section">
+      <div class="section-head"><h2>Куди встановити</h2></div>
+      <button class="field small" id="dirBtn" title="Змінити папку">
+        <span class="static" id="dirText"></span>
+        <span class="go"><svg class="i" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+      </button>
+      <div class="hint">Займе близько 25 МБ. ffmpeg і Deno (~270 МБ) програма докачає сама при першому запуску.</div>
+    </div>
+    <div class="section">
+      <div class="section-head"><h2>Ярлики</h2></div>
+      <button class="pill on" data-opt="start_menu" role="switch" aria-checked="true"><span class="v">У меню «Пуск»</span><span class="switch"></span></button>
+      <button class="pill on" data-opt="desktop" role="switch" aria-checked="true"><span class="v">На робочому столі</span><span class="switch"></span></button>
+    </div>
+    <div class="grow"></div>
+    <div class="hint error" id="err" role="alert"></div>
+    <button class="primary" id="installBtn">Встановити</button>
+  </section>
+
+  <!-- 2. копіювання -->
+  <section id="sProgress" hidden>
+    <div class="progress">
+      <h2 id="pText">Копіювання файлів…</h2>
+      <div class="bar" role="progressbar" aria-labelledby="pText"><i id="pBar"></i></div>
+    </div>
+  </section>
+
+  <!-- 3. готово -->
+  <section id="sDone" hidden>
+    <div class="done">
+      <div class="ring"><svg class="i" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
+      <h2 id="doneTitle">Готово</h2>
+      <p class="hint" id="doneText"></p>
+    </div>
+    <button class="primary" id="launchBtn">Запустити Video Downloader</button>
+    <button class="ghost wide" id="closeBtn">Закрити</button>
+  </section>
+</main>
+
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const api = () => window.pywebview.api;
+const opts = { start_menu: true, desktop: true };
+
+const dark = window.matchMedia("(prefers-color-scheme: dark)");
+const applyTheme = () => (document.body.dataset.theme = dark.matches ? "dark" : "light");
+applyTheme();
+dark.addEventListener("change", applyTheme);
+
+window.addEventListener("pywebviewready", async () => {
+  const info = await api().init();
+  $("ver").textContent = info.update ? `Оновлення до версії ${info.version}` : `Версія ${info.version}`;
+  $("installBtn").textContent = info.update ? "Оновити" : "Встановити";
+  showDir(info.dir);
+  $("installBtn").focus();
+});
+
+function showDir(dir) {
+  $("dirText").textContent = "‎" + dir;  // щоб обрізання справа наліво не перекрутило шлях
+  $("dirBtn").title = dir;
+}
+
+$("dirBtn").onclick = async () => { showDir(await api().choose_dir()); $("err").textContent = ""; };
+document.querySelectorAll("[data-opt]").forEach((b) => (b.onclick = () => {
+  opts[b.dataset.opt] = !opts[b.dataset.opt];
+  b.classList.toggle("on", opts[b.dataset.opt]);
+  b.setAttribute("aria-checked", opts[b.dataset.opt]);
+}));
+
+$("installBtn").onclick = async () => {
+  $("err").textContent = "";
+  show("sProgress");
+  const res = await api().install(opts.desktop, opts.start_menu);
+  if (res.error) {
+    show("sChoose");
+    $("err").textContent = res.error;
+    return;
+  }
+  $("doneTitle").textContent = res.update ? "Оновлено" : "Встановлено";
+  $("doneText").textContent = res.dir;
+  show("sDone");
+  $("launchBtn").focus();
+};
+$("launchBtn").onclick = () => api().launch();
+$("closeBtn").onclick = () => api().win_close();
+$("winClose").onclick = () => api().win_close();
+$("winMin").onclick = () => api().win_minimize();
+
+// Python повідомляє, скільки скопійовано
+function progress(value, text) {
+  $("pBar").style.width = `${Math.round(value * 100)}%`;
+  $("pText").textContent = text;
+}
+
+function show(id) {
+  for (const s of ["sChoose", "sProgress", "sDone"]) $(s).hidden = s !== id;
+}
+
+// вікно тягнеться за порожні місця
+document.addEventListener("mousedown", (e) => {
+  if (e.button === 0 && e.target.matches(".titlebar, .win-btns, .brand, .brand *, .setup, section, .done, .progress")) {
+    e.preventDefault();
+    api().win_drag();
+  }
+});
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && $("sProgress").hidden) api().win_close(); });
+</script>
+</body>
+</html>

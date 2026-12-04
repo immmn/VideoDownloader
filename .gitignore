@@ -1,0 +1,24 @@
+# Особисті дані: сесії акаунтів, історія, налаштування
+cookies.txt
+history.json
+settings.json
+browser/
+VideoDownloader_data/
+
+# Середовища Python і кеш
+venv/
+.venv/
+__pycache__/
+*.pyc
+
+# Збірки та сторонні програми
+dist/
+build/
+*.spec
+*.exe
+*.lnk
+ffmpeg/
+deno/
+
+# Службові файли інструментів
+.impeccable/

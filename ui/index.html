@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8">
+  <title>Video Downloader</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body data-theme="light" class="booting">
+  <script>
+    // тема відома до першого кадру (Python передає #dark); запасний вихід —
+    // якщо app.js не запуститься, інтерфейс однаково з'явиться
+    document.body.dataset.theme = location.hash === "#dark" ? "dark" : "light";
+    setTimeout(() => { document.body.classList.remove("booting"); document.getElementById("splash")?.remove(); }, 8000);
+  </script>
+  <div class="scene"></div>
+
+  <!-- заставка: сонце сходить, стрілка «завантажується» на лінію, логотип летить на своє місце -->
+  <div class="splash" id="splash" aria-hidden="true">
+    <svg class="splash-logo" viewBox="0 0 64 64">
+      <defs>
+        <linearGradient id="splashSun" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#f7bd46"/><stop offset="1" stop-color="#e2782a"/>
+        </linearGradient>
+      </defs>
+      <g class="sun">
+        <circle cx="32" cy="32" r="30" fill="url(#splashSun)"/>
+        <ellipse cx="26" cy="17" rx="17" ry="9" fill="#fff" opacity=".22"/>
+      </g>
+      <g fill="none" stroke="#1b1714" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round">
+        <path class="arrow" d="M32 16v21M23.5 29l8.5 8.5 8.5-8.5"/>
+        <path class="base" d="M21 46h22"/>
+      </g>
+    </svg>
+    <div class="splash-name">Video Downloader</div>
+  </div>
+
+  <!-- власний заголовок вікна: тягнути, подвійний клік — розгорнути -->
+  <div class="titlebar" id="titlebar">
+    <div class="win-btns">
+      <button class="win-btn" id="winMin" title="Згорнути"></button>
+      <button class="win-btn" id="winMax" title="Розгорнути"></button>
+      <button class="win-btn close" id="winClose" title="Закрити"></button>
+    </div>
+  </div>
+  <div class="rz" data-edge="n"></div><div class="rz" data-edge="s"></div>
+  <div class="rz" data-edge="e"></div><div class="rz" data-edge="w"></div>
+  <div class="rz" data-edge="nw"></div><div class="rz" data-edge="ne"></div>
+  <div class="rz" data-edge="sw"></div><div class="rz" data-edge="se"></div>
+
+  <div class="app">
+    <!-- ===== бокова панель: що і як завантажувати ===== -->
+    <aside class="panel side">
+      <header class="brand">
+        <svg class="logo" viewBox="0 0 64 64" aria-hidden="true">
+          <defs>
+            <linearGradient id="logoSun" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="#f7bd46"/><stop offset="1" stop-color="#e2782a"/>
+            </linearGradient>
+          </defs>
+          <circle cx="32" cy="32" r="30" fill="url(#logoSun)"/>
+          <ellipse cx="26" cy="17" rx="17" ry="9" fill="#fff" opacity=".22"/>
+          <path d="M32 16v21M23.5 29l8.5 8.5 8.5-8.5M21 46h22" fill="none" stroke="#1b1714"
+                stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <h1>Video Downloader</h1>
+        <button class="icon-btn" id="menuBtn" title="Налаштування"></button>
+      </header>
+
+      <div class="views">
+        <!-- головний вигляд -->
+        <section class="view" id="viewMain">
+          <div class="section">
+            <div class="section-head"><h2>Посилання</h2></div>
+            <label class="field">
+              <input id="url" aria-label="Посилання на відео" placeholder="Вставте посилання…" spellcheck="false" autocomplete="off">
+              <button class="go" id="goBtn" title="Додати в чергу (Enter)"></button>
+            </label>
+            <div class="hint" id="hint">YouTube, TikTok та понад 1000 сайтів</div>
+          </div>
+
+          <div class="section">
+            <div class="section-head"><h2>Режим</h2></div>
+            <div id="modes"></div>
+          </div>
+
+          <div class="section" id="qualitySection">
+            <div class="section-head">
+              <h2>Якість</h2>
+              <button class="collapse-btn" data-collapse="qualitySection" title="Згорнути" aria-expanded="true"></button>
+            </div>
+            <div class="section-body" id="quality"></div>
+          </div>
+        </section>
+
+        <!-- налаштування (кнопка ☰) -->
+        <section class="view off-right" id="viewSettings">
+          <div class="section">
+            <div class="section-head"><h2>Папка</h2></div>
+            <button class="field small" id="dirBtn" title="Змінити папку">
+              <span class="static" id="dirText"></span>
+              <span class="go"></span>
+            </button>
+            <div class="row-links"><button class="link" id="openDirBtn">Відкрити папку</button></div>
+          </div>
+
+          <div class="section">
+            <div class="section-head"><h2>Вхід у акаунт</h2></div>
+            <div class="segmented" id="auth" role="group" aria-label="Вхід у акаунт"></div>
+            <div id="authBody"></div>
+          </div>
+
+          <div class="section">
+            <div class="section-head"><h2>Одночасно</h2></div>
+            <div class="segmented" id="parallel" role="group" aria-label="Одночасно"></div>
+            <div class="hint">Скільки файлів качати паралельно</div>
+          </div>
+
+          <div class="section">
+            <div class="section-head"><h2>Тема</h2></div>
+            <div class="segmented" id="themes" role="group" aria-label="Тема"></div>
+          </div>
+
+          <div class="section">
+            <div class="section-head"><h2>Компоненти</h2></div>
+            <div class="tools" id="toolsBox"></div>
+          </div>
+        </section>
+      </div>
+
+      <button class="primary" id="primaryBtn"></button>
+    </aside>
+
+    <!-- ===== головна панель: черга та історія ===== -->
+    <main class="panel main">
+      <header class="main-head">
+        <nav class="tabs">
+          <button class="tab on" data-tab="queue">Черга <span class="badge" id="queueBadge"></span></button>
+          <button class="tab" data-tab="history">Історія <span class="badge" id="historyBadge"></span></button>
+        </nav>
+        <div class="head-actions" id="queueActions">
+          <button class="ghost" id="clearBtn">Очистити завершені</button>
+          <button class="ghost danger" id="cancelAllBtn">Скасувати все</button>
+        </div>
+        <div class="head-actions" id="historyActions" hidden>
+          <label class="search"><span id="searchIcon"></span><input id="search" aria-label="Пошук в історії" placeholder="Пошук в історії"></label>
+          <button class="ghost danger" id="historyClearBtn">Очистити</button>
+        </div>
+      </header>
+
+      <div class="list" id="queue"></div>
+      <div class="list" id="history" hidden></div>
+
+      <footer class="main-foot">
+        <div class="grow"><span class="status-dot" id="statusDot"></span><span id="statusText" role="status"></span></div>
+        <button class="foot-dir" id="footDir" title="Відкрити папку"></button>
+      </footer>
+    </main>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script src="app.js"></script>
+</body>
+</html>
